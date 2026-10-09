@@ -1,3 +1,5 @@
+#![expect(clippy::indexing_slicing, clippy::print_stdout, clippy::unwrap_used, reason = "used for examples")]
+
 use edi::parse;
 use std::fs::read_to_string;
 

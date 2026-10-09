@@ -1,8 +1,10 @@
-// This file contains the tests which validate that envelope validation is working.
-// Envelope validation is the process of validating that the data provided in the IEA/GE/SE segments
-// matches up with their opener segments and the amount of segments received.
-// Note that SE segments count themselves as part of the count for whatever reason, effectively adding two
-// to the count.
+#![expect(clippy::unwrap_used, reason = "used for testing")]
+//! This file contains the tests which validate that envelope validation is working.
+//! Envelope validation is the process of validating that the data provided in the IEA/GE/SE segments
+//! matches up with their opener segments and the amount of segments received.
+//! Note that SE segments count themselves as part of the count for whatever reason, effectively adding two
+//! to the count.
+
 use edi::{loose_parse, parse};
 #[test]
 fn parse_empty_document() {
