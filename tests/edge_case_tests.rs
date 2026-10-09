@@ -111,11 +111,10 @@ fn test_very_long_segment() {
         "ISA*00*          *00*          *ZZ*SENDER         *ZZ*RECEIVER       *200301*1253*U*00401*000000001*0*T*>~
 GS*PO*SENDER*RECEIVER*20200301*1253*1*X*004010~
 ST*850*0001~
-BEG*00*SA*{}**20200301~
+BEG*00*SA*{long_data}**20200301~
 SE*3*0001~
 GE*1*1~
-IEA*1*000000001~",
-        long_data
+IEA*1*000000001~"
     );
 
     let result = parse(&input);

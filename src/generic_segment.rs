@@ -16,10 +16,10 @@ pub struct GenericSegment<'a> {
 }
 
 impl<'a> GenericSegment<'a> {
-    /// Given [SegmentTokens](struct.SegmentTokens.html), construct a [GenericSegment].
+    /// Given [`SegmentTokens`](struct.SegmentTokens.html), construct a [`GenericSegment`].
     pub(crate) fn parse_from_tokens(
         tokens: SegmentTokens<'a>,
-    ) -> Result<GenericSegment<'a>, EdiParseError> {
+    ) -> Result<Self, EdiParseError> {
         let elements: Vec<&str> = tokens.iter().map(|x| x.trim()).collect();
         edi_assert!(
             elements.len() >= 2,
@@ -42,6 +42,7 @@ impl<'a> GenericSegment<'a> {
 
     /// Converts a single generic segment into an ANSI x12 compliant string to be used in an EDI
     /// document.
+    #[must_use]
     pub fn to_x12_string(&self, element_delimiter: char) -> String {
         self.elements
             .iter()

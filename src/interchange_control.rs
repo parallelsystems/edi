@@ -80,16 +80,16 @@ pub struct InterchangeControl<'a> {
     /// production ("P"), or information ("I").
     #[serde(borrow)]
     pub test_indicator: Cow<'a, str>, // P for production, T for test
-    /// The [FunctionalGroups](struct.FunctionalGroup.html) contained in this interchange.
+    /// The [`FunctionalGroups`](struct.FunctionalGroup.html) contained in this interchange.
     #[serde(borrow = "'a")]
     pub functional_groups: VecDeque<FunctionalGroup<'a>>,
 }
 
 impl<'a> InterchangeControl<'a> {
-    /// Given [SegmentTokens](struct.SegmentTokens.html) (where the first token is "ISA"), construct an [InterchangeControl].
+    /// Given [`SegmentTokens`](struct.SegmentTokens.html) (where the first token is "ISA"), construct an [`InterchangeControl`].
     pub(crate) fn parse_from_tokens(
         input: SegmentTokens<'a>,
-    ) -> Result<InterchangeControl<'a>, EdiParseError> {
+    ) -> Result<Self, EdiParseError> {
         let elements: Vec<&str> = input.iter().map(|x| x.trim()).collect();
         // I always inject invariants wherever I can to ensure debugging is quick and painless,
         // and to check my assumptions.
@@ -156,7 +156,7 @@ impl<'a> InterchangeControl<'a> {
         })
     }
 
-    /// Enqueue a [FunctionalGroup] into the interchange. Subsequent [Transaction]s will be inserted into this functional group,
+    /// Enqueue a [`FunctionalGroup`] into the interchange. Subsequent [Transaction]s will be inserted into this functional group,
     /// until a new one is enqueued.
     pub(crate) fn add_functional_group(
         &mut self,
@@ -167,7 +167,7 @@ impl<'a> InterchangeControl<'a> {
         Ok(())
     }
 
-    /// Enqueue a [Transaction] into the most recently enqueued [FunctionalGroup] in this interchange.
+    /// Enqueue a [Transaction] into the most recently enqueued [`FunctionalGroup`] in this interchange.
     pub(crate) fn add_transaction(
         &mut self,
         tokens: SegmentTokens<'a>,
@@ -182,7 +182,7 @@ impl<'a> InterchangeControl<'a> {
         }
     }
 
-    /// Enqueue a [GenericSegment](struct.GenericSegment.html) into the most recently enqueued [FunctionalGroup]'s most recently enqueued [Transaction](struct.Transaction.html).
+    /// Enqueue a [`GenericSegment`](struct.GenericSegment.html) into the most recently enqueued [`FunctionalGroup`]'s most recently enqueued [Transaction](struct.Transaction.html).
     pub(crate) fn add_generic_segment(
         &mut self,
         tokens: SegmentTokens<'a>,
@@ -226,7 +226,7 @@ impl<'a> InterchangeControl<'a> {
         Ok(())
     }
 
-    /// Verify the latest [FunctionalGroup] with a GE segment.
+    /// Verify the latest [`FunctionalGroup`] with a GE segment.
     pub(crate) fn validate_functional_group(
         &self,
         tokens: SegmentTokens<'a>,
@@ -241,7 +241,7 @@ impl<'a> InterchangeControl<'a> {
         }
     }
 
-    /// Verify the latest [Transaction](struct.Transaction.html) within the latest [FunctionalGroup]
+    /// Verify the latest [Transaction](struct.Transaction.html) within the latest [`FunctionalGroup`]
     pub(crate) fn validate_transaction(
         &self,
         tokens: SegmentTokens<'a>,
@@ -255,7 +255,8 @@ impl<'a> InterchangeControl<'a> {
             ))
         }
     }
-    /// Converts this [InterchangeControl] into an ANSI x12 string for use in an EDI document.
+    /// Converts this [`InterchangeControl`] into an ANSI x12 string for use in an EDI document.
+    #[must_use]
     pub fn to_x12_string(
         &self,
         segment_delimiter: char,

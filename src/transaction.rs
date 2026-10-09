@@ -25,7 +25,7 @@ pub struct Transaction<'a> {
     /// Identifier of the implementation convention reference. Valid value is up to 35 standard characters. Optional.
     #[serde(borrow)]
     pub implementation_convention_reference: Option<Cow<'a, str>>,
-    /// The [GenericSegment]s contained within this transaction.
+    /// The [`GenericSegment`]s contained within this transaction.
     #[serde(borrow)]
     pub segments: VecDeque<GenericSegment<'a>>,
 }
@@ -54,10 +54,10 @@ lazy_static! {
 }
 
 impl<'a> Transaction<'a> {
-    /// Given [SegmentTokens] (where the first token is "ST"), construct a [Transaction].
+    /// Given [`SegmentTokens`] (where the first token is "ST"), construct a [Transaction].
     pub(crate) fn parse_from_tokens(
         input: SegmentTokens<'a>,
-    ) -> Result<Transaction<'a>, EdiParseError> {
+    ) -> Result<Self, EdiParseError> {
         let elements: Vec<&str> = input.iter().map(|x| x.trim()).collect();
         // I always inject invariants wherever I can to ensure debugging is quick and painless,
         // and to check my assumptions.
@@ -94,7 +94,7 @@ impl<'a> Transaction<'a> {
         })
     }
 
-    /// Enqueue a [GenericSegment](struct.GenericSegment.html) into the transaction.
+    /// Enqueue a [`GenericSegment`](struct.GenericSegment.html) into the transaction.
     pub(crate) fn add_generic_segment(
         &mut self,
         tokens: SegmentTokens<'a>,
@@ -133,6 +133,7 @@ impl<'a> Transaction<'a> {
     }
 
     /// Converts this [Transaction] into an ANSI x12 string to be used in an EDI document.
+    #[must_use]
     pub fn to_x12_string(&self, segment_delimiter: char, element_delimiter: char) -> String {
         let mut header = "ST".to_string();
         header.push(element_delimiter);

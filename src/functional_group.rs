@@ -12,7 +12,7 @@ use std::collections::VecDeque;
 #[derive(PartialEq, Debug, Serialize, Deserialize)]
 pub struct FunctionalGroup<'a> {
     /// Identifies the function of this group.
-    /// See http://ecomgx17.ecomtoday.com/edi/EDI_4010/el479.htm for a list of
+    /// See <http://ecomgx17.ecomtoday.com/edi/EDI_4010/el479.htm> for a list of
     /// functional identifier codes.
     #[serde(borrow)]
     pub functional_identifier_code: Cow<'a, str>,
@@ -53,10 +53,10 @@ pub struct FunctionalGroup<'a> {
 }
 
 impl<'a> FunctionalGroup<'a> {
-    /// Given [SegmentTokens](struct.SegmentTokens.html) (where the first token is "GS"), construct a [FunctionalGroup].
+    /// Given [`SegmentTokens`](struct.SegmentTokens.html) (where the first token is "GS"), construct a [`FunctionalGroup`].
     pub(crate) fn parse_from_tokens(
         input: SegmentTokens<'a>,
-    ) -> Result<FunctionalGroup<'a>, EdiParseError> {
+    ) -> Result<Self, EdiParseError> {
         let elements: Vec<&str> = input.iter().map(|x| x.trim()).collect();
         // I always inject invariants wherever I can to ensure debugging is quick and painless,
         // and to check my assumptions.
@@ -113,7 +113,7 @@ impl<'a> FunctionalGroup<'a> {
         Ok(())
     }
 
-    /// Enqueue a [GenericSegment](struct.GenericSegment.html) into the most recently enqueued [Transaction].
+    /// Enqueue a [`GenericSegment`](struct.GenericSegment.html) into the most recently enqueued [Transaction].
     pub(crate) fn add_generic_segment(
         &mut self,
         tokens: SegmentTokens<'a>,
@@ -128,7 +128,7 @@ impl<'a> FunctionalGroup<'a> {
         }
     }
 
-    /// Verify this [FunctionalGroup] with a GE segment.
+    /// Verify this [`FunctionalGroup`] with a GE segment.
     pub(crate) fn validate_functional_group(
         &self,
         tokens: SegmentTokens<'a>,
@@ -171,6 +171,7 @@ impl<'a> FunctionalGroup<'a> {
     }
 
     /// Converts this functional group into an ANSI x12 string for use in an EDI document.
+    #[must_use]
     pub fn to_x12_string(&self, segment_delimiter: char, element_delimiter: char) -> String {
         let header = String::from("GS");
         let elements_of_gs = [

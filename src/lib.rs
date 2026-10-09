@@ -1,7 +1,7 @@
 //! # EDI
 //! This crate is for parsing and acting on EDI X12 documents. It exposes two main entry points for parsing:
 //! `loose_parse()` and `parse()`. The strictest parsing mode is `parse()`, which parses a string and constructs
-//! an [EdiDocument] in a zero-copy (almost -- more on that later) way. `loose_parse()` does the same thing, but
+//! an [`EdiDocument`] in a zero-copy (almost -- more on that later) way. `loose_parse()` does the same thing, but
 //! does not check and validate that segment closers (IEA, GE, SE) match their openers' ID or have the correct amount
 //! of records.
 //!

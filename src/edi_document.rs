@@ -22,7 +22,8 @@ pub struct EdiDocument<'a> {
 }
 
 impl EdiDocument<'_> {
-    /// Turns this [EdiDocument] into an ANSI x12 string.
+    /// Turns this [`EdiDocument`] into an ANSI x12 string.
+    #[must_use]
     pub fn to_x12_string(&self) -> String {
         let mut buffer = String::new();
         for (idx, interchange) in self.interchanges.iter().enumerate() {
@@ -41,7 +42,7 @@ impl EdiDocument<'_> {
 }
 
 /// This is the main entry point to the crate. Parse an input str and output either
-/// an [EdiParseError] or a resulting [EdiDocument].
+/// an [`EdiParseError`] or a resulting [`EdiDocument`].
 pub fn parse(input: &str) -> Result<EdiDocument<'_>, EdiParseError> {
     parse_inner(input, false)
 }
@@ -53,7 +54,7 @@ pub fn loose_parse(input: &str) -> Result<EdiDocument<'_>, EdiParseError> {
     parse_inner(input, true)
 }
 
-/// An internal function which is the root of the parsing. It is accessed publicly via [parse] and [loose_parse].
+/// An internal function which is the root of the parsing. It is accessed publicly via [parse] and [`loose_parse`].
 fn parse_inner(input: &str, loose: bool) -> Result<EdiDocument<'_>, EdiParseError> {
     let tokenize_result = tokenize(input)?;
     let document_tokens = tokenize_result.tokens;
@@ -78,18 +79,18 @@ fn parse_inner(input: &str, loose: bool) -> Result<EdiDocument<'_>, EdiParseErro
                 if !loose {
                     try_option(interchanges.back(), &segment)?
                         .validate_interchange_control(segment)?;
-                };
+                }
             }
             "GE" => {
                 if !loose {
                     try_option(interchanges.back(), &segment)?
                         .validate_functional_group(segment)?;
-                };
+                }
             }
             "SE" => {
                 if !loose {
                     try_option(interchanges.back(), &segment)?.validate_transaction(segment)?;
-                };
+                }
             }
             _ => {
                 try_option(interchanges.back_mut(), &segment)?.add_generic_segment(segment)?;

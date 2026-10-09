@@ -4,7 +4,7 @@ pub type DocumentTokens<'a> = Vec<SegmentTokens<'a>>;
 /// The type that represents an individual segment's tokens.
 pub type SegmentTokens<'a> = Vec<&'a str>;
 
-pub(crate) struct TokenizeResult<'a> {
+pub struct TokenizeResult<'a> {
     pub(crate) element_delimiter: char,
     pub(crate) sub_element_delimiter: char,
     pub(crate) segment_delimiter: char,
@@ -15,7 +15,7 @@ pub(crate) struct TokenizeResult<'a> {
 /// If an element has subelements, they are not separated into separate tokens. It also performs some basic
 /// sanity checks to see if the input is of the format we are expecting and validates that all ISA/GS openers
 /// are closed.
-pub(crate) fn tokenize<'a>(input: &'a str) -> Result<TokenizeResult<'a>, EdiParseError> {
+pub fn tokenize(input: &str) -> Result<TokenizeResult<'_>, EdiParseError> {
     edi_assert!(
         input.len() >= 106,
         "input not long enough to contain ISA header delimiters"
@@ -44,7 +44,7 @@ pub(crate) fn tokenize<'a>(input: &'a str) -> Result<TokenizeResult<'a>, EdiPars
     // Filter out any empty segments caused by newlines.
     let segments: SegmentTokens = input
         .split(segment_delimiter)
-        .map(|x| x.trim())
+        .map(str::trim)
         .filter(|x| !x.is_empty())
         .collect();
     let tokens: DocumentTokens = segments

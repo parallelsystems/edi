@@ -1,4 +1,3 @@
-extern crate edi;
 use edi::parse;
 // For tests that check behavior of private fields or structs, or individual unit tests, I put the tests in
 // the same file as the struct/function being tested. This avoids unnecessary `pub` at the cost of messier test organization.
