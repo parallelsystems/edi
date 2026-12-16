@@ -17,25 +17,25 @@ pub struct GenericSegment<'a> {
 
 impl<'a> GenericSegment<'a> {
     /// Given [`SegmentTokens`](struct.SegmentTokens.html), construct a [`GenericSegment`].
-    pub(crate) fn parse_from_tokens(
-        tokens: SegmentTokens<'a>,
-    ) -> Result<Self, EdiParseError> {
+    pub(crate) fn parse_from_tokens(tokens: SegmentTokens<'a>) -> Result<Self, EdiParseError> {
         let elements: Vec<&str> = tokens.iter().map(|x| x.trim()).collect();
-        edi_assert!(
-            elements.len() >= 2,
-            "at least two elements are required in a segment",
-            tokens
-        );
-        let segment_abbreviation = Cow::from(elements[0]);
+        let Some((&segment_abbreviation, elements)) = elements
+            .split_first()
+            .filter(|(_, elements)| !elements.is_empty())
+        else {
+            return Err(EdiParseError::new(
+                "at least two elements are required in a segment",
+                Some(tokens),
+            ));
+        };
 
-        let elements = elements[1..]
-            .to_vec()
+        let elements = elements
             .iter()
             .map(|x| Cow::from(*x))
             .collect::<VecDeque<Cow<str>>>();
 
         Ok(GenericSegment {
-            segment_abbreviation,
+            segment_abbreviation: Cow::from(segment_abbreviation),
             elements,
         })
     }
@@ -54,36 +54,28 @@ impl<'a> GenericSegment<'a> {
     }
 }
 
-#[test]
-fn convert_generic_segment_to_string() {
-    let segment = GenericSegment {
-        segment_abbreviation: Cow::from("BGN"),
-        elements: ["20", "TEST_ID", "200615", "0000"]
-            .iter()
-            .map(|x| Cow::from(*x))
-            .collect::<VecDeque<Cow<str>>>(),
-    };
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "used for testing")]
+mod tests {
+    use super::*;
 
-    assert_eq!(segment.to_x12_string('*'), "BGN*20*TEST_ID*200615*0000");
-}
+    #[test]
+    fn convert_generic_segment_to_string() {
+        let segment = GenericSegment {
+            segment_abbreviation: Cow::from("BGN"),
+            elements: ["20", "TEST_ID", "200615", "0000"]
+                .iter()
+                .map(|x| Cow::from(*x))
+                .collect::<VecDeque<Cow<str>>>(),
+        };
 
-#[test]
-fn construct_generic_segment() {
-    let test_input = vec![
-        "GS",
-        "PO",
-        "SENDERGS",
-        "007326879",
-        "20020226",
-        "1534",
-        "1",
-        "X",
-        "004010",
-    ];
+        assert_eq!(segment.to_x12_string('*'), "BGN*20*TEST_ID*200615*0000");
+    }
 
-    let expected_result = GenericSegment {
-        segment_abbreviation: Cow::from("GS"),
-        elements: [
+    #[test]
+    fn construct_generic_segment() {
+        let test_input = vec![
+            "GS",
             "PO",
             "SENDERGS",
             "007326879",
@@ -92,14 +84,28 @@ fn construct_generic_segment() {
             "1",
             "X",
             "004010",
-        ]
-        .iter()
-        .map(|x| Cow::from(*x))
-        .collect::<VecDeque<Cow<str>>>(),
-    };
+        ];
 
-    assert_eq!(
-        GenericSegment::parse_from_tokens(test_input).unwrap(),
-        expected_result
-    );
+        let expected_result = GenericSegment {
+            segment_abbreviation: Cow::from("GS"),
+            elements: [
+                "PO",
+                "SENDERGS",
+                "007326879",
+                "20020226",
+                "1534",
+                "1",
+                "X",
+                "004010",
+            ]
+            .iter()
+            .map(|x| Cow::from(*x))
+            .collect::<VecDeque<Cow<str>>>(),
+        };
+
+        assert_eq!(
+            GenericSegment::parse_from_tokens(test_input).unwrap(),
+            expected_result
+        );
+    }
 }

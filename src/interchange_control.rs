@@ -87,71 +87,39 @@ pub struct InterchangeControl<'a> {
 
 impl<'a> InterchangeControl<'a> {
     /// Given [`SegmentTokens`](struct.SegmentTokens.html) (where the first token is "ISA"), construct an [`InterchangeControl`].
-    pub(crate) fn parse_from_tokens(
-        input: SegmentTokens<'a>,
-    ) -> Result<Self, EdiParseError> {
+    pub(crate) fn parse_from_tokens(input: SegmentTokens<'a>) -> Result<Self, EdiParseError> {
         let elements: Vec<&str> = input.iter().map(|x| x.trim()).collect();
         // I always inject invariants wherever I can to ensure debugging is quick and painless,
         // and to check my assumptions.
         edi_assert!(
-            elements[0] == "ISA",
+            elements.first() == Some(&"ISA"),
             "attempted to parse ISA from non-ISA segment",
             input
         );
-        edi_assert!(
-            elements.len() >= 16,
-            "ISA segment does not contain enough elements. At least 16 required",
-            input
-        );
-        let (
-            authorization_qualifier,
-            authorization_information,
-            security_qualifier,
-            security_information,
-            sender_qualifier,
-            sender_id,
-            receiver_qualifier,
-            receiver_id,
-            date,
-            time,
-            standards_id,
-            version,
-            interchange_control_number,
-            acknowledgement_requested,
-            test_indicator,
-        ) = (
-            Cow::from(elements[1]),
-            Cow::from(elements[2]),
-            Cow::from(elements[3]),
-            Cow::from(elements[4]),
-            Cow::from(elements[5]),
-            Cow::from(elements[6]),
-            Cow::from(elements[7]),
-            Cow::from(elements[8]),
-            Cow::from(elements[9]),
-            Cow::from(elements[10]),
-            Cow::from(elements[11]),
-            Cow::from(elements[12]),
-            Cow::from(elements[13]),
-            Cow::from(elements[14]),
-            Cow::from(elements[15]),
-        );
+        let &[_, authorization_qualifier, authorization_information, security_qualifier, security_information, sender_qualifier, sender_id, receiver_qualifier, receiver_id, date, time, standards_id, version, interchange_control_number, acknowledgement_requested, test_indicator, ..] =
+            elements.as_slice()
+        else {
+            return Err(EdiParseError::new(
+                "ISA segment does not contain enough elements. At least 16 required",
+                Some(input),
+            ));
+        };
         Ok(InterchangeControl {
-            authorization_qualifier,
-            authorization_information,
-            security_qualifier,
-            security_information,
-            sender_qualifier,
-            sender_id,
-            receiver_qualifier,
-            receiver_id,
-            date,
-            time,
-            standards_id,
-            version,
-            interchange_control_number,
-            acknowledgement_requested,
-            test_indicator,
+            authorization_qualifier: Cow::from(authorization_qualifier),
+            authorization_information: Cow::from(authorization_information),
+            security_qualifier: Cow::from(security_qualifier),
+            security_information: Cow::from(security_information),
+            sender_qualifier: Cow::from(sender_qualifier),
+            sender_id: Cow::from(sender_id),
+            receiver_qualifier: Cow::from(receiver_qualifier),
+            receiver_id: Cow::from(receiver_id),
+            date: Cow::from(date),
+            time: Cow::from(time),
+            standards_id: Cow::from(standards_id),
+            version: Cow::from(version),
+            interchange_control_number: Cow::from(interchange_control_number),
+            acknowledgement_requested: Cow::from(acknowledgement_requested),
+            test_indicator: Cow::from(test_indicator),
             functional_groups: VecDeque::new(),
         })
     }
@@ -204,21 +172,33 @@ impl<'a> InterchangeControl<'a> {
         tokens: SegmentTokens<'a>,
     ) -> Result<(), EdiParseError> {
         edi_assert!(
-            tokens[0] == "IEA",
+            tokens.first() == Some(&"IEA"),
             "attempted to verify IEA on non-IEA segment",
             tokens
         );
+        let &[_, functional_group_count, interchange_control_number, ..] = tokens.as_slice() else {
+            return Err(EdiParseError::new(
+                "IEA segment does not contain enough elements. At least 3 required",
+                Some(tokens),
+            ));
+        };
+        let Ok(parsed_functional_group_count) = str::parse::<usize>(functional_group_count) else {
+            return Err(EdiParseError::new(
+                "interchange validation failed: functional group count is not a number",
+                Some(tokens),
+            ));
+        };
         edi_assert!(
-            str::parse::<usize>(tokens[1]).unwrap() == self.functional_groups.len(),
+            parsed_functional_group_count == self.functional_groups.len(),
             "interchange validation failed: incorrect number of functional groups",
-            tokens[1].to_string(),
+            functional_group_count,
             self.functional_groups.len(),
             tokens
         );
         edi_assert!(
-            tokens[2] == self.interchange_control_number,
+            interchange_control_number == self.interchange_control_number,
             "interchange validation failed: mismatched ID",
-            tokens[2],
+            interchange_control_number,
             self.interchange_control_number.clone(),
             tokens
         );
@@ -281,15 +261,13 @@ impl<'a> InterchangeControl<'a> {
         let isa_15 = pad_right(&self.test_indicator, 1);
         let isa_16 = sub_element_separator.to_string();
 
-        [
+        for part in [
             isa_01, isa_02, isa_03, isa_04, isa_05, isa_06, isa_07, isa_08, isa_09, isa_10, isa_11,
             isa_12, isa_13, isa_14, isa_15, isa_16,
-        ]
-        .iter()
-        .for_each(|part| {
+        ] {
             buffer.push(element_delimiter);
-            buffer.push_str(part);
-        });
+            buffer.push_str(&part);
+        }
 
         let functional_groups =
             self.functional_groups
@@ -319,123 +297,132 @@ fn pad_right(input: &str, desired_length: u8) -> String {
     buffer
 }
 
-#[test]
-fn test_isa_to_string() {
-    use crate::{GenericSegment, Transaction};
-    use std::iter::FromIterator;
-    let segments = VecDeque::from_iter(vec![
-        GenericSegment {
-            segment_abbreviation: Cow::from("BGN"),
-            elements: ["20", "TEST_ID", "200615", "0000"]
-                .iter()
-                .map(|x| Cow::from(*x))
-                .collect::<VecDeque<Cow<str>>>(),
-        },
-        GenericSegment {
-            segment_abbreviation: Cow::from("BGN"),
-            elements: ["15", "OTHER_TEST_ID", "", "", "END"]
-                .iter()
-                .map(|x| Cow::from(*x))
-                .collect::<VecDeque<Cow<str>>>(),
-        },
-    ]);
-    let transaction = Transaction {
-        transaction_code: Cow::from("140"),
-        transaction_name: Cow::from(""),
-        transaction_set_control_number: Cow::from("100000001"),
-        implementation_convention_reference: None,
-        segments,
-    };
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "used for testing")]
+mod tests {
+    use super::*;
 
-    let functional_group = FunctionalGroup {
-        functional_identifier_code: Cow::from("PO"),
-        application_sender_code: Cow::from("SENDERGS"),
-        application_receiver_code: Cow::from("007326879"),
-        date: Cow::from("20020226"),
-        time: Cow::from("1534"),
-        group_control_number: Cow::from("1"),
-        responsible_agency_code: Cow::from("X"),
-        version: Cow::from("004010"),
-        transactions: VecDeque::from_iter(vec![transaction]),
-    };
+    #[test]
+    fn test_isa_to_string() {
+        use crate::{GenericSegment, Transaction};
+        use std::iter::FromIterator;
+        let segments = VecDeque::from_iter(vec![
+            GenericSegment {
+                segment_abbreviation: Cow::from("BGN"),
+                elements: ["20", "TEST_ID", "200615", "0000"]
+                    .iter()
+                    .map(|x| Cow::from(*x))
+                    .collect::<VecDeque<Cow<str>>>(),
+            },
+            GenericSegment {
+                segment_abbreviation: Cow::from("BGN"),
+                elements: ["15", "OTHER_TEST_ID", "", "", "END"]
+                    .iter()
+                    .map(|x| Cow::from(*x))
+                    .collect::<VecDeque<Cow<str>>>(),
+            },
+        ]);
+        let transaction = Transaction {
+            transaction_code: Cow::from("140"),
+            transaction_name: Cow::from(""),
+            transaction_set_control_number: Cow::from("100000001"),
+            implementation_convention_reference: None,
+            segments,
+        };
 
-    let interchange = InterchangeControl {
-        authorization_qualifier: Cow::from("00"),
-        authorization_information: Cow::from(""),
-        security_qualifier: Cow::from("00"),
-        security_information: Cow::from(""),
-        sender_qualifier: Cow::from("ZZ"),
-        sender_id: Cow::from("SENDERISA"),
-        receiver_qualifier: Cow::from("14"),
-        receiver_id: Cow::from("0073268795005"),
-        date: Cow::from("020226"),
-        time: Cow::from("1534"),
-        standards_id: Cow::from("U"),
-        version: Cow::from("00401"),
-        interchange_control_number: Cow::from("000000001"),
-        acknowledgement_requested: Cow::from("0"),
-        test_indicator: Cow::from("T"),
-        functional_groups: VecDeque::from_iter(vec![functional_group]),
-    };
+        let functional_group = FunctionalGroup {
+            functional_identifier_code: Cow::from("PO"),
+            application_sender_code: Cow::from("SENDERGS"),
+            application_receiver_code: Cow::from("007326879"),
+            date: Cow::from("20020226"),
+            time: Cow::from("1534"),
+            group_control_number: Cow::from("1"),
+            responsible_agency_code: Cow::from("X"),
+            version: Cow::from("004010"),
+            transactions: VecDeque::from_iter(vec![transaction]),
+        };
 
-    assert_eq!(interchange.to_x12_string('~', '*', '>'), "ISA*00*          *00*          *ZZ*SENDERISA      *14*0073268795005  *020226*1534*U*00401*000000001*0*T*>~GS*PO*SENDERGS*007326879*20020226*1534*1*X*004010~ST*140*100000001*~BGN*20*TEST_ID*200615*0000~BGN*15*OTHER_TEST_ID***END~SE*4*100000001~GE*1*1~IEA*1*000000001");
-}
+        let interchange = InterchangeControl {
+            authorization_qualifier: Cow::from("00"),
+            authorization_information: Cow::from(""),
+            security_qualifier: Cow::from("00"),
+            security_information: Cow::from(""),
+            sender_qualifier: Cow::from("ZZ"),
+            sender_id: Cow::from("SENDERISA"),
+            receiver_qualifier: Cow::from("14"),
+            receiver_id: Cow::from("0073268795005"),
+            date: Cow::from("020226"),
+            time: Cow::from("1534"),
+            standards_id: Cow::from("U"),
+            version: Cow::from("00401"),
+            interchange_control_number: Cow::from("000000001"),
+            acknowledgement_requested: Cow::from("0"),
+            test_indicator: Cow::from("T"),
+            functional_groups: VecDeque::from_iter(vec![functional_group]),
+        };
 
-#[test]
-fn test_pad_right() {
-    let input = "a";
-    let output = pad_right(input, 10);
-    assert_eq!(output.len(), 10);
-}
+        assert_eq!(
+            interchange.to_x12_string('~', '*', '>'),
+            "ISA*00*          *00*          *ZZ*SENDERISA      *14*0073268795005  *020226*1534*U*00401*000000001*0*T*>~GS*PO*SENDERGS*007326879*20020226*1534*1*X*004010~ST*140*100000001*~BGN*20*TEST_ID*200615*0000~BGN*15*OTHER_TEST_ID***END~SE*4*100000001~GE*1*1~IEA*1*000000001"
+        );
+    }
 
-#[test]
-fn test_pad_right_2() {
-    let input = "abcde";
-    let output = pad_right(input, 10);
-    assert_eq!(output.len(), 10);
-}
+    #[test]
+    fn test_pad_right() {
+        let input = "a";
+        let output = pad_right(input, 10);
+        assert_eq!(output.len(), 10);
+    }
 
-#[test]
-fn construct_interchange_control() {
-    let expected_result = InterchangeControl {
-        authorization_qualifier: Cow::from("00"),
-        authorization_information: Cow::from(""),
-        security_qualifier: Cow::from("00"),
-        security_information: Cow::from(""),
-        sender_qualifier: Cow::from("ZZ"),
-        sender_id: Cow::from("SENDERISA"),
-        receiver_qualifier: Cow::from("14"),
-        receiver_id: Cow::from("0073268795005"),
-        date: Cow::from("020226"),
-        time: Cow::from("1534"),
-        standards_id: Cow::from("U"),
-        version: Cow::from("00401"),
-        interchange_control_number: Cow::from("000000001"),
-        acknowledgement_requested: Cow::from("0"),
-        test_indicator: Cow::from("T"),
-        functional_groups: VecDeque::new(),
-    };
+    #[test]
+    fn test_pad_right_2() {
+        let input = "abcde";
+        let output = pad_right(input, 10);
+        assert_eq!(output.len(), 10);
+    }
 
-    let test_input = vec![
-        "ISA",
-        "00",
-        "",
-        "00",
-        "",
-        "ZZ",
-        "SENDERISA",
-        "14",
-        "0073268795005",
-        "020226",
-        "1534",
-        "U",
-        "00401",
-        "000000001",
-        "0",
-        "T",
-    ];
-    assert_eq!(
-        InterchangeControl::parse_from_tokens(test_input,).unwrap(),
-        expected_result
-    );
+    #[test]
+    fn construct_interchange_control() {
+        let expected_result = InterchangeControl {
+            authorization_qualifier: Cow::from("00"),
+            authorization_information: Cow::from(""),
+            security_qualifier: Cow::from("00"),
+            security_information: Cow::from(""),
+            sender_qualifier: Cow::from("ZZ"),
+            sender_id: Cow::from("SENDERISA"),
+            receiver_qualifier: Cow::from("14"),
+            receiver_id: Cow::from("0073268795005"),
+            date: Cow::from("020226"),
+            time: Cow::from("1534"),
+            standards_id: Cow::from("U"),
+            version: Cow::from("00401"),
+            interchange_control_number: Cow::from("000000001"),
+            acknowledgement_requested: Cow::from("0"),
+            test_indicator: Cow::from("T"),
+            functional_groups: VecDeque::new(),
+        };
+
+        let test_input = vec![
+            "ISA",
+            "00",
+            "",
+            "00",
+            "",
+            "ZZ",
+            "SENDERISA",
+            "14",
+            "0073268795005",
+            "020226",
+            "1534",
+            "U",
+            "00401",
+            "000000001",
+            "0",
+            "T",
+        ];
+        assert_eq!(
+            InterchangeControl::parse_from_tokens(test_input,).unwrap(),
+            expected_result
+        );
+    }
 }

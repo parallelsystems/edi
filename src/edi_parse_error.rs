@@ -7,7 +7,7 @@ pub struct EdiParseError {
     /// The reason for the error.
     reason: String,
     /// The segment in which the error occurred.
-    #[allow(dead_code)]
+    #[expect(dead_code, reason = "only read through the derived `Debug` impl")]
     error_segment: Option<Vec<String>>,
 }
 
@@ -27,8 +27,12 @@ impl EdiParseError {
     /// Construct a new [`EdiParseError`].
     #[must_use]
     pub fn new(reason: &str, error_segment: Option<SegmentTokens>) -> Self {
-        let error_segment = error_segment
-            .map(|error_segment| error_segment.iter().map(std::string::ToString::to_string).collect());
+        let error_segment = error_segment.map(|error_segment| {
+            error_segment
+                .iter()
+                .map(std::string::ToString::to_string)
+                .collect()
+        });
         Self {
             reason: String::from(reason),
             error_segment,
@@ -100,6 +104,7 @@ macro_rules! edi_assert {
 }
 
 #[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "used for testing")]
 mod tests {
     use super::*;
 

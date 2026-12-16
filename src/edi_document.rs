@@ -65,7 +65,10 @@ fn parse_inner(input: &str, loose: bool) -> Result<EdiDocument<'_>, EdiParseErro
     let mut interchanges: VecDeque<InterchangeControl> = VecDeque::new();
 
     for segment in document_tokens {
-        match segment[0] {
+        let Some(&segment_id) = segment.first() else {
+            return Err(EdiParseError::new("encountered an empty segment", None));
+        };
+        match segment_id {
             "ISA" => {
                 interchanges.push_back(InterchangeControl::parse_from_tokens(segment)?);
             }
@@ -107,6 +110,11 @@ fn parse_inner(input: &str, loose: bool) -> Result<EdiDocument<'_>, EdiParseErro
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    reason = "used for testing"
+)]
 mod tests {
     use super::*;
 
