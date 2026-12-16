@@ -1,3 +1,9 @@
+#![expect(
+    clippy::indexing_slicing,
+    clippy::unwrap_used,
+    reason = "used for testing"
+)]
+
 use edi::parse;
 
 #[test]
@@ -78,6 +84,6 @@ IEA*1*000000001~";
     let pretty_json = serde_json::to_string_pretty(&doc).unwrap();
 
     // Pretty JSON should have proper formatting
-    assert!(pretty_json.contains("\n"));
+    assert!(pretty_json.contains('\n'));
     assert!(pretty_json.contains("  "));
 }

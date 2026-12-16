@@ -12,7 +12,7 @@ use std::collections::VecDeque;
 #[derive(PartialEq, Debug, Serialize, Deserialize)]
 pub struct FunctionalGroup<'a> {
     /// Identifies the function of this group.
-    /// See http://ecomgx17.ecomtoday.com/edi/EDI_4010/el479.htm for a list of
+    /// See <http://ecomgx17.ecomtoday.com/edi/EDI_4010/el479.htm> for a list of
     /// functional identifier codes.
     #[serde(borrow)]
     pub functional_identifier_code: Cow<'a, str>,
@@ -53,52 +53,34 @@ pub struct FunctionalGroup<'a> {
 }
 
 impl<'a> FunctionalGroup<'a> {
-    /// Given [SegmentTokens](struct.SegmentTokens.html) (where the first token is "GS"), construct a [FunctionalGroup].
-    pub(crate) fn parse_from_tokens(
-        input: SegmentTokens<'a>,
-    ) -> Result<FunctionalGroup<'a>, EdiParseError> {
+    /// Given [`SegmentTokens`](struct.SegmentTokens.html) (where the first token is "GS"), construct a [`FunctionalGroup`].
+    pub(crate) fn parse_from_tokens(input: SegmentTokens<'a>) -> Result<Self, EdiParseError> {
         let elements: Vec<&str> = input.iter().map(|x| x.trim()).collect();
         // I always inject invariants wherever I can to ensure debugging is quick and painless,
         // and to check my assumptions.
         edi_assert!(
-            elements[0] == "GS",
+            elements.first() == Some(&"GS"),
             "attempted to parse GS from non-GS segment",
             input
         );
-        edi_assert!(
-            elements.len() >= 9,
-            "GS segment does not contain enough elements. At least 9 required",
-            input
-        );
-        let (
-            functional_identifier_code,
-            application_sender_code,
-            application_receiver_code,
-            date,
-            time,
-            group_control_number,
-            responsible_agency_code,
-            version,
-        ) = (
-            Cow::from(elements[1]),
-            Cow::from(elements[2]),
-            Cow::from(elements[3]),
-            Cow::from(elements[4]),
-            Cow::from(elements[5]),
-            Cow::from(elements[6]),
-            Cow::from(elements[7]),
-            Cow::from(elements[8]),
-        );
+        let &[_, functional_identifier_code, application_sender_code, application_receiver_code, date, time, group_control_number, responsible_agency_code, version, ..] =
+            elements.as_slice()
+        else {
+            return Err(EdiParseError::new(
+                "GS segment does not contain enough elements. At least 9 required",
+                Some(input),
+            ));
+        };
 
         Ok(FunctionalGroup {
-            functional_identifier_code,
-            application_sender_code,
-            application_receiver_code,
-            date,
-            time,
-            group_control_number,
-            responsible_agency_code,
-            version,
+            functional_identifier_code: Cow::from(functional_identifier_code),
+            application_sender_code: Cow::from(application_sender_code),
+            application_receiver_code: Cow::from(application_receiver_code),
+            date: Cow::from(date),
+            time: Cow::from(time),
+            group_control_number: Cow::from(group_control_number),
+            responsible_agency_code: Cow::from(responsible_agency_code),
+            version: Cow::from(version),
             transactions: VecDeque::new(),
         })
     }
@@ -113,7 +95,7 @@ impl<'a> FunctionalGroup<'a> {
         Ok(())
     }
 
-    /// Enqueue a [GenericSegment](struct.GenericSegment.html) into the most recently enqueued [Transaction].
+    /// Enqueue a [`GenericSegment`](struct.GenericSegment.html) into the most recently enqueued [Transaction].
     pub(crate) fn add_generic_segment(
         &mut self,
         tokens: SegmentTokens<'a>,
@@ -128,28 +110,40 @@ impl<'a> FunctionalGroup<'a> {
         }
     }
 
-    /// Verify this [FunctionalGroup] with a GE segment.
+    /// Verify this [`FunctionalGroup`] with a GE segment.
     pub(crate) fn validate_functional_group(
         &self,
         tokens: SegmentTokens<'a>,
     ) -> Result<(), EdiParseError> {
         edi_assert!(
-            tokens[0] == "GE",
+            tokens.first() == Some(&"GE"),
             "attempted to call GE verification on non-GE segment",
             tokens
         );
+        let &[_, transaction_count, group_control_number, ..] = tokens.as_slice() else {
+            return Err(EdiParseError::new(
+                "GE segment does not contain enough elements. At least 3 required",
+                Some(tokens),
+            ));
+        };
+        let Ok(transaction_count) = str::parse::<usize>(transaction_count) else {
+            return Err(EdiParseError::new(
+                "functional group validation failed: transaction count is not a number",
+                Some(tokens),
+            ));
+        };
         edi_assert!(
-            self.transactions.len() == str::parse::<usize>(tokens[1]).unwrap(),
+            self.transactions.len() == transaction_count,
             "functional group validation failed: incorrect number of transactions",
             self.transactions.len(),
-            str::parse::<usize>(tokens[1]).unwrap(),
+            transaction_count,
             tokens
         );
         edi_assert!(
-            self.group_control_number == tokens[2],
+            self.group_control_number == group_control_number,
             "functional group validation failed: mismatched ID",
             self.group_control_number,
-            tokens[2],
+            group_control_number,
             tokens
         );
         Ok(())
@@ -171,6 +165,7 @@ impl<'a> FunctionalGroup<'a> {
     }
 
     /// Converts this functional group into an ANSI x12 string for use in an EDI document.
+    #[must_use]
     pub fn to_x12_string(&self, segment_delimiter: char, element_delimiter: char) -> String {
         let header = String::from("GS");
         let elements_of_gs = [
@@ -212,76 +207,85 @@ impl<'a> FunctionalGroup<'a> {
     }
 }
 
-#[test]
-fn functional_group_to_string() {
-    use crate::GenericSegment;
-    use std::iter::FromIterator;
-    let segments = VecDeque::from_iter(vec![
-        GenericSegment {
-            segment_abbreviation: Cow::from("BGN"),
-            elements: ["20", "TEST_ID", "200615", "0000"]
-                .iter()
-                .map(|x| Cow::from(*x))
-                .collect::<VecDeque<Cow<str>>>(),
-        },
-        GenericSegment {
-            segment_abbreviation: Cow::from("BGN"),
-            elements: ["15", "OTHER_TEST_ID", "", "", "END"]
-                .iter()
-                .map(|x| Cow::from(*x))
-                .collect::<VecDeque<Cow<str>>>(),
-        },
-    ]);
-    let transaction = Transaction {
-        transaction_code: Cow::from("140"),
-        transaction_name: Cow::from(""),
-        transaction_set_control_number: Cow::from("100000001"),
-        implementation_convention_reference: None,
-        segments,
-    };
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "used for testing")]
+mod tests {
+    use super::*;
 
-    let functional_group = FunctionalGroup {
-        functional_identifier_code: Cow::from("PO"),
-        application_sender_code: Cow::from("SENDERGS"),
-        application_receiver_code: Cow::from("007326879"),
-        date: Cow::from("20020226"),
-        time: Cow::from("1534"),
-        group_control_number: Cow::from("1"),
-        responsible_agency_code: Cow::from("X"),
-        version: Cow::from("004010"),
-        transactions: VecDeque::from_iter(vec![transaction]),
-    };
-    assert_eq!(functional_group.to_x12_string('\n', '*'), "GS*PO*SENDERGS*007326879*20020226*1534*1*X*004010\nST*140*100000001*\nBGN*20*TEST_ID*200615*0000\nBGN*15*OTHER_TEST_ID***END\nSE*4*100000001\nGE*1*1");
-}
+    #[test]
+    fn functional_group_to_string() {
+        use crate::GenericSegment;
+        use std::iter::FromIterator;
+        let segments = VecDeque::from_iter(vec![
+            GenericSegment {
+                segment_abbreviation: Cow::from("BGN"),
+                elements: ["20", "TEST_ID", "200615", "0000"]
+                    .iter()
+                    .map(|x| Cow::from(*x))
+                    .collect::<VecDeque<Cow<str>>>(),
+            },
+            GenericSegment {
+                segment_abbreviation: Cow::from("BGN"),
+                elements: ["15", "OTHER_TEST_ID", "", "", "END"]
+                    .iter()
+                    .map(|x| Cow::from(*x))
+                    .collect::<VecDeque<Cow<str>>>(),
+            },
+        ]);
+        let transaction = Transaction {
+            transaction_code: Cow::from("140"),
+            transaction_name: Cow::from(""),
+            transaction_set_control_number: Cow::from("100000001"),
+            implementation_convention_reference: None,
+            segments,
+        };
 
-#[test]
-fn construct_functional_group() {
-    let expected_result = FunctionalGroup {
-        functional_identifier_code: Cow::from("PO"),
-        application_sender_code: Cow::from("SENDERGS"),
-        application_receiver_code: Cow::from("007326879"),
-        date: Cow::from("20020226"),
-        time: Cow::from("1534"),
-        group_control_number: Cow::from("1"),
-        responsible_agency_code: Cow::from("X"),
-        version: Cow::from("004010"),
-        transactions: VecDeque::new(),
-    };
+        let functional_group = FunctionalGroup {
+            functional_identifier_code: Cow::from("PO"),
+            application_sender_code: Cow::from("SENDERGS"),
+            application_receiver_code: Cow::from("007326879"),
+            date: Cow::from("20020226"),
+            time: Cow::from("1534"),
+            group_control_number: Cow::from("1"),
+            responsible_agency_code: Cow::from("X"),
+            version: Cow::from("004010"),
+            transactions: VecDeque::from_iter(vec![transaction]),
+        };
+        assert_eq!(
+            functional_group.to_x12_string('\n', '*'),
+            "GS*PO*SENDERGS*007326879*20020226*1534*1*X*004010\nST*140*100000001*\nBGN*20*TEST_ID*200615*0000\nBGN*15*OTHER_TEST_ID***END\nSE*4*100000001\nGE*1*1"
+        );
+    }
 
-    let test_input = vec![
-        "GS",
-        "PO",
-        "SENDERGS",
-        "007326879",
-        "20020226",
-        "1534",
-        "1",
-        "X",
-        "004010",
-    ];
+    #[test]
+    fn construct_functional_group() {
+        let expected_result = FunctionalGroup {
+            functional_identifier_code: Cow::from("PO"),
+            application_sender_code: Cow::from("SENDERGS"),
+            application_receiver_code: Cow::from("007326879"),
+            date: Cow::from("20020226"),
+            time: Cow::from("1534"),
+            group_control_number: Cow::from("1"),
+            responsible_agency_code: Cow::from("X"),
+            version: Cow::from("004010"),
+            transactions: VecDeque::new(),
+        };
 
-    assert_eq!(
-        FunctionalGroup::parse_from_tokens(test_input).unwrap(),
-        expected_result
-    );
+        let test_input = vec![
+            "GS",
+            "PO",
+            "SENDERGS",
+            "007326879",
+            "20020226",
+            "1534",
+            "1",
+            "X",
+            "004010",
+        ];
+
+        assert_eq!(
+            FunctionalGroup::parse_from_tokens(test_input).unwrap(),
+            expected_result
+        );
+    }
 }

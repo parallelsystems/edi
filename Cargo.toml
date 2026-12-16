@@ -12,9 +12,156 @@ readme = "README.md"
 
 [dependencies]
 csv = "1.1"
-lazy_static = "1.4.0"
 rust-embed = { version = "8.7.2", features = ["interpolate-folder-path", "debug-embed"] }
 serde = { version = "1.0.101", features = ["derive"] }
 
 [dev-dependencies]
 serde_json = "1.0"
+
+[lints.rust]
+missing_docs = "allow"
+unused_extern_crates = "warn"
+unsafe_op_in_unsafe_fn = "warn"
+unexpected_cfgs = { level = "warn" }
+
+[lints.clippy]
+# ------------------------------------------------------------------------------
+# For lints we wish to prevent from entering the codebase, we set them to "warn"
+# in this file. When clippy is run in CI, we add `-D warnings` to promote all of
+# these "warn" level lints into hard errors. But for local development, allowing
+# the lints to only warn prevents lints in one crate from blocking visibility of
+# lints in its dependent crates.
+# ------------------------------------------------------------------------------
+# By default, warn on all classes of Clippy lints other than `clippy::restriction`,
+# `clippy::cargo`, and `clippy::nursery`.
+#
+# Set the priority to -1 to allow overriding specific lints that we disagree with.
+# ------------------------------------------------------------------------------
+complexity = { level = "warn", priority = -1 }
+correctness = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+perf = { level = "warn", priority = -1 }
+style = { level = "warn", priority = -1 }
+suspicious = { level = "warn", priority = -1 }
+
+# ------------------------------------------------------------------------------
+# Warn on `clippy::restriction` lints on a case-by-case basis, since they're not
+# intended to be general purpose, but are instead meant to allow domain-specific
+# restrictions.
+# ------------------------------------------------------------------------------
+expect_used = "warn"
+indexing_slicing = "warn"
+missing_docs_in_private_items = "allow"
+panic = "warn"
+print_stdout = "warn"
+rc_buffer = "warn"
+rest_pat_in_fully_bound_structs = "warn"
+undocumented_unsafe_blocks = "warn"
+unnecessary_safety_comment = "warn"
+unneeded_field_pattern = "warn"
+unused_result_ok = "warn"
+unwrap_used = "warn"
+verbose_file_reads = "warn"
+clone_on_ref_ptr = "warn"
+allow_attributes_without_reason = "warn"
+unnecessary_self_imports = "warn"
+
+# Wildcards in match statements are a risky pattern. Newly added variants to
+# enums being matched on will automatically take the wildcard path without the
+# programmer being explicitly informed of the behavior. It is safer for the
+# programmer to have to explicitly handle all the behavior of the new variant.
+#
+# In the common case where only a single variant of an enum is being selected,
+# programmers should opt for the `if let {} else {}` pattern.
+wildcard_enum_match_arm = "warn"
+
+# ------------------------------------------------------------------------------
+# Warn on `clippy::cargo` lints on a case-by-case basis.
+# ------------------------------------------------------------------------------
+negative_feature_names = "warn"
+redundant_feature_names = "warn"
+wildcard_dependencies = "warn"
+
+# ------------------------------------------------------------------------------
+# Warn on `clippy::nursery` lints on a case-by-case basis.
+# ------------------------------------------------------------------------------
+iter_with_drain = "warn"
+missing_const_for_fn = "warn"
+mutex_atomic = "warn"
+mutex_integer = "warn"
+nonstandard_macro_braces = "warn"
+path_buf_push_overwrite = "warn"
+redundant_pub_crate = "warn"
+suspicious_operation_groupings = "warn"
+use_self = "warn"
+useless_let_if_seq = "warn"
+
+# ------------------------------------------------------------------------------
+# Intentional dispensations for lints we don't want to enforce. Please add a
+# comment for each one (on the preceding line) explaining why it's not something
+# we should care about.
+# ------------------------------------------------------------------------------
+# There's no alternative, and we need to be able to downcast sometimes.
+cast_possible_truncation = "allow"
+# There's no alternative, and we need to be able to upcast sometimes.
+cast_precision_loss = "allow"
+# There's no alternative, and we need to be able to cast to unsigned sometimes.
+cast_sign_loss = "allow"
+# Sometimes it can be more readable to test a negation so that the "happy path"
+# can come first, e.g.
+# ```
+# if !map.contains(...) {
+#     Ok(...)
+# } else {
+#     Err(...)
+# }
+# ```
+if_not_else = "allow"
+
+# Seemingly onerous requirement. Doesn't substantially aid readability to
+# require that structs be constructed in the order they're defined.
+inconsistent_struct_constructor = "allow"
+
+# It can be more readable to place items, like within-function `const`s, near to
+# where they're used, rather than at the top of the function body.
+items_after_statements = "allow"
+# Seemingly onerous requirement. Sometimes similar names are appropriate.
+similar_names = "allow"
+# Matching on bools can sometimes be more readable than having an if statement.
+# This determination should be able to be made by the programmer. There are fewer braces with
+# a match statement and the `true` and `false` branches are closer to each other.
+# For instance to many people
+# ```
+# let plural = match cases.len() > 1 {
+#       true => "s",
+#       false => "",
+# };
+# ```
+# (which is allowed by this A statement) is clearer than
+# ```
+# let plural = if cases.len() > 1 {
+#       "s"
+# } else {
+#       ""
+# };
+# ```
+# In addition, the match statement takes up one less line
+match_bool = "allow"
+# Having repeated suffixes in struct fields can be unavoidable when designing a struct to be
+# understandable in telemetry, match up to a schematic, or many other valid reasons.
+struct_field_names = "allow"
+# ------------------------------------------------------------------------------
+# Temporary dispensations for lints we intend to gradually fix across the
+# codebase and peel off from this list.
+# ------------------------------------------------------------------------------
+float_cmp = "allow"
+fn_params_excessive_bools = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+struct_excessive_bools = "allow"
+too_many_lines = "allow"
+result_large_err = "allow"
+large_enum_variant = "allow"
+manual_clamp = "allow"
+

@@ -1,8 +1,10 @@
-// This file contains the tests which validate that envelope validation is working.
-// Envelope validation is the process of validating that the data provided in the IEA/GE/SE segments
-// matches up with their opener segments and the amount of segments received.
-// Note that SE segments count themselves as part of the count for whatever reason, effectively adding two
-// to the count.
+#![expect(clippy::unwrap_used, reason = "used for testing")]
+//! This file contains the tests which validate that envelope validation is working.
+//! Envelope validation is the process of validating that the data provided in the IEA/GE/SE segments
+//! matches up with their opener segments and the amount of segments received.
+//! Note that SE segments count themselves as part of the count for whatever reason, effectively adding two
+//! to the count.
+
 use edi::{loose_parse, parse};
 #[test]
 fn parse_empty_document() {
@@ -174,4 +176,27 @@ SE*11*000000001~
 GE*1*1~
 IEA*1*000000001~"; // (SE is 11 when it should be 10)
     loose_parse(input).unwrap();
+}
+
+#[test]
+fn non_numeric_envelope_counts_are_errors() {
+    let valid = "ISA*00*          *00*          *ZZ*SENDERISA      *14*0073268795005  *020226*1534*U*00401*000000001*0*T*>~
+GS*PO*SENDERGS*007326879*20020226*1534*1*X*004010~
+ST*850*000000001~
+BEG*00*SA*A99999-01**19970214~
+SE*3*000000001~
+GE*1*1~
+IEA*1*000000001~";
+    parse(valid).unwrap();
+
+    for (closer, bad_closer) in [("SE*3*", "SE*x*"), ("GE*1*", "GE*x*"), ("IEA*1*", "IEA*x*")] {
+        assert!(parse(&valid.replace(closer, bad_closer)).is_err());
+    }
+}
+
+#[test]
+fn multibyte_isa_delimiters_are_errors() {
+    let input = "ISA*00*          *00*          *ZZ*SENDERISA      *14*0073268795005  *020226*1534*U*00401*000000001*0*T*é~
+GS*PO*SENDERGS*007326879*20020226*1534*1*X*004010~";
+    assert!(parse(input).is_err());
 }

@@ -7,7 +7,7 @@ pub struct EdiParseError {
     /// The reason for the error.
     reason: String,
     /// The segment in which the error occurred.
-    #[allow(dead_code)]
+    #[expect(dead_code, reason = "only read through the derived `Debug` impl")]
     error_segment: Option<Vec<String>>,
 }
 
@@ -24,11 +24,16 @@ impl error::Error for EdiParseError {
 }
 
 impl EdiParseError {
-    /// Construct a new [EdiParseError].
-    pub fn new(reason: &str, error_segment: Option<SegmentTokens>) -> EdiParseError {
-        let error_segment = error_segment
-            .map(|error_segment| error_segment.iter().map(|x| x.to_string()).collect());
-        EdiParseError {
+    /// Construct a new [`EdiParseError`].
+    #[must_use]
+    pub fn new(reason: &str, error_segment: Option<SegmentTokens>) -> Self {
+        let error_segment = error_segment.map(|error_segment| {
+            error_segment
+                .iter()
+                .map(std::string::ToString::to_string)
+                .collect()
+        });
+        Self {
             reason: String::from(reason),
             error_segment,
         }
@@ -36,7 +41,7 @@ impl EdiParseError {
 }
 
 /// Since implementing `From<NoneError>` is unstable right now, this is a temporary way to emulate
-/// coercing the `?` (try trait)'s behavior on an `Option` into an [EdiParseError]
+/// coercing the `?` (try trait)'s behavior on an `Option` into an [`EdiParseError`]
 pub fn try_option<T>(
     maybe_segment: Option<T>,
     error_segment: &SegmentTokens,
@@ -46,7 +51,7 @@ pub fn try_option<T>(
     } else {
         Err(EdiParseError{
             reason: "EDI file out of order: from out to in, the file must have ISA, GS, ST, and then generic segments".to_string(),
-            error_segment: Some(error_segment.iter().map(|x| x.to_string()).collect())
+            error_segment: Some(error_segment.iter().map(std::string::ToString::to_string).collect())
         })
     }
 }
@@ -99,13 +104,14 @@ macro_rules! edi_assert {
 }
 
 #[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "used for testing")]
 mod tests {
     use super::*;
 
     #[test]
     fn test_error_display() {
         let error = EdiParseError::new("Test error reason", None);
-        let display_string = format!("{}", error);
+        let display_string = format!("{error}");
         assert!(display_string.contains("Error parsing input into EDI document"));
         assert!(display_string.contains("Test error reason"));
     }
@@ -114,13 +120,13 @@ mod tests {
     fn test_error_construction_with_segment() {
         let segment = vec!["ISA", "00", "test"];
         let error = EdiParseError::new("Invalid segment", Some(segment.clone()));
-        assert!(format!("{}", error).contains("Invalid segment"));
+        assert!(format!("{error}").contains("Invalid segment"));
     }
 
     #[test]
     fn test_error_construction_without_segment() {
         let error = EdiParseError::new("Missing required field", None);
-        assert!(format!("{}", error).contains("Missing required field"));
+        assert!(format!("{error}").contains("Missing required field"));
     }
 
     #[test]
@@ -137,7 +143,7 @@ mod tests {
         let result: Result<i32, EdiParseError> = try_option(None, &segment);
         assert!(result.is_err());
         let error = result.unwrap_err();
-        assert!(format!("{}", error).contains("EDI file out of order"));
+        assert!(format!("{error}").contains("EDI file out of order"));
     }
 
     #[test]
